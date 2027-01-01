@@ -19,7 +19,7 @@ from django.urls import path, include
 from django.views.generic import TemplateView
 from django.conf import settings
 from django.conf.urls.static import static
-from api.auth_views import ForgotPasswordView, ResetPasswordView
+from api.auth_views import DeleteAccountView, ForgotPasswordView, ResetPasswordView
 from django.http import JsonResponse
 from dj_rest_auth.registration.views import VerifyEmailView
 
@@ -37,6 +37,7 @@ urlpatterns = [
     path('api/auth/verify-email/', VerifyEmailView.as_view(), name='verify-email'),
     path('api/auth/forgot-password/', ForgotPasswordView.as_view(), name='forgot-password'),
     path('api/auth/reset-password/', ResetPasswordView.as_view(), name='reset-password'),
+    path('api/auth/account/', DeleteAccountView.as_view(), name='delete-account'),
     path('api/auth/', include('dj_rest_auth.urls')),
     path('api/auth/registration/', include('dj_rest_auth.registration.urls')),
     path('api/', include('api.urls')),

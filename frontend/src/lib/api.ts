@@ -76,3 +76,6 @@ export const createPublication = (data: FormData) => {
   data.set('item_type', 'publication');
   return apiClient.post('/gallery/', data);
 };
+
+export const deleteAccount = (password: string) =>
+  apiClient.delete('/auth/account/', { data: { password } });

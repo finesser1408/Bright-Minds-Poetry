@@ -1,3 +1,4 @@
+import { deleteAccount } from "@/lib/api";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -13,6 +14,9 @@ interface CommunitySettingsProps {
 }
 
 export const CommunitySettings = ({ userData }: CommunitySettingsProps) => {
+  const [password, setPassword] = useState("");
+  const [deleting, setDeleting] = useState(false);
+  const [failure, setFailure] = useState("");
   const [notifications, setNotifications] = useState({
     newComments: true,
     newLikes: true,
@@ -159,9 +163,30 @@ export const CommunitySettings = ({ userData }: CommunitySettingsProps) => {
       {/* Danger Zone */}
       <footer className="mt-32 pt-12 border-t border-zinc-100">
         <p className="text-[10px] uppercase tracking-[0.2em] font-bold text-zinc-300">Account Control</p>
-        <button className="mt-4 text-xs font-bold text-red-400 uppercase tracking-widest hover:text-red-600 transition-colors">
-          Permanently deactivate account
-        </button>
+        <details className="mt-4">
+          <summary className="cursor-pointer font-medium text-red-700">Delete account</summary>
+          <p className="my-4">This permanently deletes your account, profile and posts linked to this account.
+            Older bylined works, comments and uploaded files may remain. This cannot be undone.</p>
+          <form className="max-w-sm space-y-3" onSubmit={async event => {
+            event.preventDefault();
+            if (deleting || !window.confirm("Permanently delete your account and linked posts?")) return;
+            setDeleting(true);
+            try {
+              await deleteAccount(password);
+              window.location.replace("/login");
+            } catch {
+              setFailure("Deletion failed. Check your password and sign-in status, then try again.");
+              setDeleting(false);
+              setPassword("");
+            }
+          }}>
+            <Label htmlFor="current-password">Current password</Label>
+            <Input type="password" id="current-password" autoComplete="current-password"
+              required value={password} onChange={e => setPassword(e.target.value)} />
+            {failure && <p role="alert">{failure}</p>}
+            <Button disabled={deleting} variant="destructive" type="submit">Permanently delete account</Button>
+          </form>
+        </details>
       </footer>
     </div>
   );

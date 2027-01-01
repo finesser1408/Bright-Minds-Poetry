@@ -6,7 +6,10 @@ from django.utils.http import urlsafe_base64_decode, urlsafe_base64_encode
 from django.utils.encoding import force_bytes, force_str
 from django.core.mail import send_mail
 from rest_framework import status
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import AllowAny, IsAuthenticated
+from django.db import transaction
+from django.contrib.auth import logout
+from dj_rest_auth.jwt_auth import unset_jwt_cookies
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
@@ -98,3 +101,22 @@ class ResetPasswordView(APIView):
         for outstanding in OutstandingToken.objects.filter(user=user):
             BlacklistedToken.objects.get_or_create(token=outstanding)
         return Response({"detail": "Password updated. You can now sign in."})
+
+
+class DeleteAccountView(APIView):
+    permission_classes = [IsAuthenticated]
+    throttle_scope = "auth"
+
+    @transaction.atomic
+    def delete(self, request):
+        user = User.objects.select_for_update().get(pk=request.user.pk)
+        password = request.data.get("password")
+        if not isinstance(password, str) or not password or not user.check_password(password):
+            return Response({"detail": "Enter your current password."}, status=400)
+        for token in OutstandingToken.objects.filter(user=user):
+            BlacklistedToken.objects.get_or_create(token=token)
+        logout(request)
+        user.delete()
+        response = Response(status=status.HTTP_204_NO_CONTENT)
+        unset_jwt_cookies(response)
+        return response
