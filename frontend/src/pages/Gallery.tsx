@@ -37,20 +37,7 @@ const Gallery = () => {
     loadGalleryItems();
   }, []);
 
-  const handleTabChange = async (value: string) => {
-    setActiveTab(value);
-    try {
-      setLoading(true);
-      const type = value === 'all' ? undefined : value as 'publication' | 'poem';
-      const items = await fetchGalleryItems(type);
-      setGalleryItems(items);
-    } catch (err) {
-      console.error(`Failed to load ${value} items:`, err);
-      setError(`Failed to load ${value} items. Please try again later.`);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const handleTabChange = setActiveTab;
 
   return (
     <div className="min-h-screen bg-white">
@@ -61,7 +48,7 @@ const Gallery = () => {
         title="Poetry Gallery"
         subtitle="Explore our collection of visual poetry and publications."
         buttonText="Submit Your Work"
-        buttonLink="/contact"
+        buttonLink="/community"
       />
       
       {/* Gallery Section */}

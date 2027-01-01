@@ -4,7 +4,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/hooks/use-toast";
 import { Send, Paperclip, X } from "lucide-react";
-import { createPoem, updatePoem } from "@/lib/api";
+import { createPoem, updatePoem, createPublication } from "@/lib/api";
 
 interface PoemSubmissionFormProps {
   userData: {
@@ -17,6 +17,7 @@ interface PoemSubmissionFormProps {
 }
 
 export const PoemSubmissionForm = ({ userData, poemToEdit, onSuccess, onCancel }: PoemSubmissionFormProps) => {
+  const [kind, setKind] = useState("poem");
   const [poemTitle, setPoemTitle] = useState(poemToEdit?.title || "");
   const [poemContent, setPoemContent] = useState(poemToEdit?.content || "");
   const [mediaFile, setMediaFile] = useState<File | null>(null);
@@ -31,7 +32,7 @@ export const PoemSubmissionForm = ({ userData, poemToEdit, onSuccess, onCancel }
     }
 
     if (mediaType === "text" && !poemContent.trim()) {
-      toast({ title: "Poem Required", description: "Please enter the text of your poem.", variant: "destructive" });
+      toast({ title: "Text Required", description: "Please enter the text of your work.", variant: "destructive" });
       return;
     }
     if (mediaType !== "text" && !mediaFile && !poemToEdit?.media_file) {
@@ -58,8 +59,8 @@ export const PoemSubmissionForm = ({ userData, poemToEdit, onSuccess, onCancel }
         await updatePoem(poemToEdit.id, formData);
         toast({ title: "Work Updated", description: "Your changes have been saved." });
       } else {
-        await createPoem(formData);
-        toast({ title: "Work Published", description: "Your poem is now live in the community gallery." });
+        await (kind === "publication" ? createPublication : createPoem)(formData);
+        toast({ title: "Work Published", description: "Your work is now live in the gallery." });
       }
 
       if (onSuccess) {
@@ -70,7 +71,7 @@ export const PoemSubmissionForm = ({ userData, poemToEdit, onSuccess, onCancel }
         setMediaFile(null);
       }
     } catch (err: any) {
-      toast({ title: "Error", description: err.response?.data?.detail || err.message || "Could not process your request at this time.", variant: "destructive" });
+      toast({ title: "Error", description: err.response?.data?.detail || (err.response?.data && Object.values(err.response.data).flat().join(" ")) || err.message || "Could not process your request at this time.", variant: "destructive" });
     } finally {
       setIsSubmitting(false);
     }
@@ -100,10 +101,18 @@ export const PoemSubmissionForm = ({ userData, poemToEdit, onSuccess, onCancel }
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-12">
-        {/* Title Input */}
+        {!poemToEdit && (
+          <label className="block font-medium">Publish as
+            <select className="ml-3 rounded border bg-white p-2" value={kind}
+              onChange={event => setKind(event.target.value)}>
+              <option value="poem">Poem</option>
+              <option value="publication">Publication</option>
+            </select>
+          </label>
+        )}
         <section className="space-y-4">
           <Input
-            aria-label="Title of your piece"
+            maxLength={200} aria-label="Title of your piece"
             required
             placeholder="Title of your piece"
             value={poemTitle}
@@ -120,7 +129,7 @@ export const PoemSubmissionForm = ({ userData, poemToEdit, onSuccess, onCancel }
               <button
                 key={type}
                 type="button"
-                onClick={() => setMediaType(type)}
+                onClick={() => { setMediaType(type); setMediaFile(null); }}
                 className={`px-4 py-1.5 text-xs font-bold uppercase tracking-widest transition-all rounded-md ${mediaType === type
                     ? "bg-white text-zinc-900 shadow-sm"
                     : "text-zinc-400 hover:text-zinc-600"

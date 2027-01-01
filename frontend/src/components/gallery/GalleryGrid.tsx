@@ -25,9 +25,7 @@ export const GalleryGrid = ({
     return <div className="py-12 text-center text-red-500">{error}</div>;
   }
 
-  if (items.length === 0) {
-    return <div className="py-12 text-center text-gray-500">No items found in the gallery.</div>;
-  }
+  const visible = items.filter(item => activeTab === "all" || item.item_type === activeTab);
 
   return (
     <div className="py-4">
@@ -73,27 +71,31 @@ export const GalleryGrid = ({
       
       <div className="container mx-auto px-4 pt-8">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {Array.isArray(items) && items.length > 0 ? (
-            items
-              .filter(item => {
-                if (activeTab === 'poem') return item.item_type === 'poem';
-                if (activeTab === 'publication') return item.item_type === 'publication';
-                return true; // For 'all' tab
-              })
-              .map((item) => (
-                <div key={item.id} className="cursor-pointer">
-                  <GalleryItemComponent 
-                    image={item.media_file || ''}
-                    title={item.title}
-                    description={item.description || ''}
-                    type={item.item_type}
-                    mediaType={item.media_type}
-                    thumbnail={item.thumbnail}
-                  />
+          {visible.length ? visible.map(item => (
+              <article key={item.id} className="min-w-0 rounded-xl border bg-white p-5 shadow-sm">
+                {item.media_file && ['image', 'document'].includes(item.media_type) ? (
+                  <GalleryItemComponent image={item.media_file} title={item.title || 'Untitled'}
+                    description={item.description || ''} type={item.item_type}
+                    mediaType={item.media_type} thumbnail={item.thumbnail || undefined} />
+                ) : (
+                  <>
+                    {item.media_type === 'video' && item.media_file && (
+                      <video controls preload="metadata" className="mb-4 w-full" src={item.media_file} />
+                    )}
+                    <h3 className="break-words font-serif text-2xl">{item.title || item.poem_details?.title || 'Untitled'}</h3>
+                    {item.description && <p className="mt-2 break-words">{item.description}</p>}
+                  </>
+                )}
+                <p className="my-3 break-words text-sm text-zinc-500">
+                  {item.author || item.poem_details?.author || 'Anonymous'}{item.publisher && ' · ' + item.publisher}
+                </p>
+                <div className="max-h-96 overflow-auto whitespace-pre-wrap break-words font-serif text-lg">
+                  {item.content || item.poem_details?.content}
                 </div>
-              ))
+              </article>
+            ))
           ) : (
-            <div className="col-span-3 text-center py-4 text-gray-500">No items found in the gallery.</div>
+            <div className="col-span-full text-center py-4 text-gray-500">No items found in the gallery.</div>
           )}
         </div>
       </div>

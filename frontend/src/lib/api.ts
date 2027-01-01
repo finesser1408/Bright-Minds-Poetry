@@ -71,3 +71,8 @@ export const postComment = async (poemId: number, _user: string, content: string
   apiClient.post(`/comments/`, { poem: poemId, content });
 
 export const fetchCommunityHighlights = async () => apiClient.get(`/highlights/`);
+
+export const createPublication = (data: FormData) => {
+  data.set('item_type', 'publication');
+  return apiClient.post('/gallery/', data);
+};
