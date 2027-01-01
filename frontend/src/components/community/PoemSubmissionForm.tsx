@@ -166,7 +166,7 @@ export const PoemSubmissionForm = ({ userData, poemToEdit, onSuccess, onCancel }
                     <Input
                       type="file"
                       required={!poemToEdit?.media_file}
-                      accept={mediaType === "image" ? "image/*" : mediaType === "video" ? "video/*" : ".pdf,.doc,.docx,.txt,.odt,.rtf"}
+                      accept={mediaType === "image" ? ".png,.jpg,.jpeg,.webp,.gif" : mediaType === "video" ? ".mp4,.mov,.m4v,.webm" : ".pdf,.doc,.docx,.txt,.odt,.rtf"}
                       className="absolute inset-0 opacity-0 cursor-pointer"
                       onChange={e => setMediaFile(e.target.files?.[0] || null)}
                     />

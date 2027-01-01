@@ -91,7 +91,34 @@ class CommentSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError("Comments must contain 1 to 5,000 characters.")
         return value
 
-class PoemSerializer(serializers.ModelSerializer):
+class WorkSerializer(serializers.ModelSerializer):
+    def validate(self, attrs):
+        from .upload_policy import check_upload
+
+        def field(name, default=None):
+            return attrs.get(name, getattr(self.instance, name, default))
+
+        if not (field("title") or "").strip():
+            raise serializers.ValidationError({"title": "Enter a title."})
+        kind = field("media_type", "text")
+        upload = field("media_file")
+        if kind == "text":
+            if not (field("content") or "").strip():
+                raise serializers.ValidationError({"content": "Enter the text of your work."})
+            if attrs.get("media_file"):
+                raise serializers.ValidationError({"media_file": "Choose a media type for your file."})
+            attrs["media_file"] = None
+        elif not upload or (self.instance and kind != self.instance.media_type and not attrs.get("media_file")):
+            raise serializers.ValidationError({"media_file": "Choose a file for this media type."})
+        elif attrs.get("media_file"):
+            try:
+                check_upload(kind, upload)
+            except ValueError as exc:
+                raise serializers.ValidationError({"media_file": str(exc)}) from exc
+        return attrs
+
+
+class PoemSerializer(WorkSerializer):
     likes_count = serializers.IntegerField(source='likes.count', read_only=True)
     author = serializers.CharField(read_only=True)
     comments_list = CommentSerializer(source='comments', many=True, read_only=True)
@@ -135,7 +162,7 @@ class UserProfileSerializer(serializers.ModelSerializer):
             'twitter', 'instagram', 'linkedin'
         ]
 
-class GalleryItemSerializer(serializers.ModelSerializer):
+class GalleryItemSerializer(WorkSerializer):
     class Meta:
         model = GalleryItem
         fields = [
