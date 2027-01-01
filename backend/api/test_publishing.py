@@ -83,3 +83,41 @@ class PublishingTests(TestCase):
             self.assertEqual(self.api.post(url, data).status_code, 400)
             self.assertEqual(self.api.post(url, {"item_type": "publication", "media_type": "text"}).status_code, 400)
         self.assertFalse(GalleryItem.objects.exists())
+
+    def test_media_posts_reach_both_gallery_tabs(self):
+        from io import BytesIO
+        from tempfile import TemporaryDirectory
+        from PIL import Image
+
+        self.api.force_authenticate(self.member)
+        image = BytesIO()
+        Image.new("RGB", (3, 3)).save(image, "PNG")
+        with TemporaryDirectory() as directory, self.settings(MEDIA_ROOT=directory):
+            for url, kind, media, name, content in (
+                ("/api/poems/", "poem", "image", "cover.png", image.getvalue()),
+                ("/api/gallery/", "publication", "document", "work.txt", b"Printed words"),
+            ):
+                response = self.api.post(url, {
+                    "title": name, "item_type": kind, "media_type": media,
+                    "media_file": SimpleUploadedFile(name, content),
+                })
+                self.assertEqual(response.status_code, 201, response.data)
+                row = APIClient().get("/api/gallery/", {"type": kind}).data[0]
+                self.assertEqual(row["media_file"], response.data["media_file"])
+                with GalleryItem.objects.get(item_type=kind).media_file.open() as uploaded:
+                    self.assertEqual(uploaded.read(), content)
+
+    def test_cookie_session_csrf_refresh_and_logout(self):
+        client = APIClient(enforce_csrf_checks=True)
+        token = client.get("/api/csrf/").json()["csrfToken"]
+        client.credentials(HTTP_X_CSRFTOKEN=token)
+        credentials = {"username": self.member.username, "password": "Full-test-pass-984"}
+        self.assertEqual(client.post("/api/auth/login/", credentials).status_code, 200)
+        client.credentials()
+        self.assertEqual(client.post("/api/poems/", {"title": "No CSRF", "content": "Test"}).status_code, 403)
+        client.credentials(HTTP_X_CSRFTOKEN=client.get("/api/csrf/").json()["csrfToken"])
+        self.assertEqual(client.post("/api/auth/token/refresh/", {}, format="json").status_code, 200)
+        self.assertEqual(client.get("/api/auth/user/").status_code, 200)
+        self.assertEqual(client.post("/api/auth/logout/", {}, format="json").status_code, 200)
+        self.assertIn(client.get("/api/auth/user/").status_code, (401, 403))
+        self.assertIn(client.post("/api/auth/token/refresh/", {}, format="json").status_code, (400, 401, 403))
