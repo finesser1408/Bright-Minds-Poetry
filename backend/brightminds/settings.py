@@ -160,7 +160,7 @@ USE_TZ = True
 
 STATIC_URL = 'static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
-STATICFILES_DIRS = [BASE_DIR / 'static']
+STATICFILES_DIRS = [BASE_DIR / 'static'] if (BASE_DIR / 'static').is_dir() else []
 
 # Media files (user-uploaded content)
 MEDIA_URL = '/media/'
@@ -216,10 +216,11 @@ REST_FRAMEWORK = {
     ),
     "DEFAULT_PERMISSION_CLASSES": ("rest_framework.permissions.IsAuthenticatedOrReadOnly",),
     "DEFAULT_THROTTLE_CLASSES": (
+        "rest_framework.throttling.ScopedRateThrottle",
         "rest_framework.throttling.AnonRateThrottle",
         "rest_framework.throttling.UserRateThrottle",
     ),
-    "DEFAULT_THROTTLE_RATES": {"anon": "100/hour", "user": "1000/hour", "auth": "10/hour"},
+    "DEFAULT_THROTTLE_RATES": {"anon": "100/hour", "user": "1000/hour", "auth": "10/hour", "dj_rest_auth": "10/hour"},
 }
 
 from datetime import timedelta
@@ -243,6 +244,7 @@ REST_AUTH = {
     "JWT_AUTH_COOKIE_ENFORCE_CSRF_ON_UNAUTHENTICATED": False,
     "JWT_AUTH_COOKIE_DOMAIN": None,
     "TOKEN_MODEL": None,
+    "LOGIN_SERIALIZER": "api.serializers.IdentifierLoginSerializer",
     "REGISTER_SERIALIZER": "api.serializers.SecureRegisterSerializer",
 }
 ACCOUNT_ADAPTER = "api.adapters.VerifiedEmailAccountAdapter"

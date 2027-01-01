@@ -21,7 +21,23 @@ from django.conf import settings
 from django.conf.urls.static import static
 from api.auth_views import DeleteAccountView, ForgotPasswordView, ResetPasswordView
 from django.http import JsonResponse
-from dj_rest_auth.registration.views import VerifyEmailView
+from dj_rest_auth.registration.views import VerifyEmailView, RegisterView
+from dj_rest_auth.views import LoginView
+from django.views.decorators.csrf import csrf_protect
+from django.utils.decorators import method_decorator
+
+
+@method_decorator(csrf_protect, name="dispatch")
+class MemberLogin(LoginView):
+    authentication_classes = ()
+    throttle_scope = "auth"
+
+
+@method_decorator(csrf_protect, name="dispatch")
+class MemberRegister(RegisterView):
+    authentication_classes = ()
+    throttle_scope = "auth"
+
 
 from django.middleware.csrf import get_token
 from django.views.decorators.csrf import ensure_csrf_cookie
@@ -38,6 +54,8 @@ urlpatterns = [
     path('api/auth/forgot-password/', ForgotPasswordView.as_view(), name='forgot-password'),
     path('api/auth/reset-password/', ResetPasswordView.as_view(), name='reset-password'),
     path('api/auth/account/', DeleteAccountView.as_view(), name='delete-account'),
+    path('api/auth/login/', MemberLogin.as_view(), name='member-login'),
+    path('api/auth/registration/', MemberRegister.as_view(), name='member-register'),
     path('api/auth/', include('dj_rest_auth.urls')),
     path('api/auth/registration/', include('dj_rest_auth.registration.urls')),
     path('api/', include('api.urls')),

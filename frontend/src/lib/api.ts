@@ -79,3 +79,18 @@ export const createPublication = (data: FormData) => {
 
 export const deleteAccount = (password: string) =>
   apiClient.delete('/auth/account/', { data: { password } });
+
+let refreshing: Promise<unknown> | undefined;
+
+apiClient.interceptors.response.use(response => response, async error => {
+  const config = error.config;
+  if (error.response?.status !== 401 || !config || config.retried ||
+      ['/auth/login/', '/auth/token/refresh/', '/csrf/'].includes(config.url)) {
+    throw error;
+  }
+  config.retried = true;
+  refreshing ??= apiClient.post('/auth/token/refresh/', {})
+    .finally(() => { refreshing = undefined; });
+  await refreshing;
+  return apiClient.request(config);
+});

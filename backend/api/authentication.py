@@ -14,15 +14,19 @@ class UsernameOrEmailBackend(ModelBackend):
             return None
         try:
             user = UserModel.objects.get(username__iexact=identifier)
+        except UserModel.MultipleObjectsReturned:
+            raise PermissionDenied
         except UserModel.DoesNotExist:
             try:
                 user = UserModel.objects.get(email__iexact=identifier)
+            except UserModel.MultipleObjectsReturned:
+                raise PermissionDenied
             except UserModel.DoesNotExist:
                 UserModel().set_password(password)
                 return None
         if user.check_password(password) and self.user_can_authenticate(user):
             addresses = user.emailaddress_set.all()
-            if addresses and not addresses.filter(verified=True).exists():
+            if addresses.exists() and not addresses.filter(email__iexact=user.email, verified=True).exists():
                 # Raise instead of returning None so Django aborts the backend
                 # chain and ModelBackend cannot bypass mandatory verification.
                 raise PermissionDenied("Verify your email address before signing in.")

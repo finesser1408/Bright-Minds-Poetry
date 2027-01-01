@@ -4,16 +4,32 @@ from django.contrib.auth.models import User
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 
+class IdentifierLoginSerializer(serializers.Serializer):
+    username = serializers.CharField(max_length=254, required=False)
+    email = serializers.EmailField(required=False)
+    password = serializers.CharField(trim_whitespace=False, write_only=True)
+
+    def validate(self, attrs):
+        from django.contrib.auth import authenticate
+
+        identifier = attrs.get("username") or attrs.get("email")
+        user = authenticate(self.context["request"], username=identifier, password=attrs["password"])
+        if not user or not user.emailaddress_set.filter(email__iexact=user.email, verified=True).exists():
+            raise serializers.ValidationError("Check your credentials and verify your email before signing in.")
+        return {"user": user}
+
+
 class SecureRegisterSerializer(serializers.Serializer):
     username = serializers.CharField(max_length=150)
-    email = serializers.EmailField()
+    email = serializers.EmailField(max_length=254)
     password1 = serializers.CharField(write_only=True, trim_whitespace=False)
     password2 = serializers.CharField(write_only=True, trim_whitespace=False)
     first_name = serializers.CharField(max_length=150, required=False, allow_blank=True)
     last_name = serializers.CharField(max_length=150, required=False, allow_blank=True)
 
     def validate_username(self, value):
-        value = value.strip()
+        value = User.normalize_username(value.strip())
+        User._meta.get_field("username").clean(value, None)
         if User.objects.filter(username__iexact=value).exists():
             raise serializers.ValidationError("That username is unavailable.")
         return value
