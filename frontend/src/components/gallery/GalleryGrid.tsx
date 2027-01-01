@@ -71,7 +71,7 @@ export const GalleryGrid = ({
       
       <div className="container mx-auto px-4 pt-8">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {visible.length ? visible.map(item => (
+          {visible.length ? (visible.map(item => (
               <article key={item.id} className="min-w-0 rounded-xl border bg-white p-5 shadow-sm">
                 {item.media_file && ['image', 'document'].includes(item.media_type) ? (
                   <GalleryItemComponent image={item.media_file} title={item.title || 'Untitled'}
