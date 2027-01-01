@@ -11,6 +11,8 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r backend/requirements.txt
+      - run: python manage.py makemigrations --check --dry-run
+        working-directory: backend
       - run: python manage.py test api -v 2
         working-directory: backend
   frontend:
@@ -20,5 +22,5 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - run: npm ci && npm run build
+      - run: npm ci && npx --no-install tsc --noEmit -p tsconfig.app.json && npm run build
         working-directory: frontend
