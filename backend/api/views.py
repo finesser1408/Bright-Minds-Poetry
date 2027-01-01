@@ -33,16 +33,16 @@ class PoemViewSet(viewsets.ModelViewSet):
         return [IsAuthenticated()]
 
     def perform_create(self, serializer):
-        serializer.save(author=self.request.user.username)
+        serializer.save(owner=self.request.user, author=self.request.user.username)
 
     def perform_update(self, serializer):
         poem = self.get_object()
-        if poem.author != self.request.user.username and not self.request.user.is_staff:
+        if poem.owner_id != self.request.user.pk and not self.request.user.is_staff:
             raise PermissionDenied("You can only edit your own work.")
         serializer.save(author=poem.author)
 
     def perform_destroy(self, instance):
-        if instance.author != self.request.user.username and not self.request.user.is_staff:
+        if instance.owner_id != self.request.user.pk and not self.request.user.is_staff:
             raise PermissionDenied("You can only delete your own work.")
         instance.delete()
 
@@ -154,7 +154,11 @@ class GalleryItemViewSet(viewsets.ModelViewSet):
     serializer_class = GalleryItemSerializer
 
     def get_queryset(self):
-        queryset = GalleryItem.objects.all()
+        queryset = GalleryItem.objects.select_related("poem")
+        if self.request.query_params.get("mine") == "1":
+            if not self.request.user.is_authenticated:
+                return queryset.none()
+            queryset = queryset.filter(owner=self.request.user)
         item_type = self.request.query_params.get("type")
         if item_type in ("publication", "poem"):
             queryset = queryset.filter(item_type=item_type)
@@ -163,7 +167,20 @@ class GalleryItemViewSet(viewsets.ModelViewSet):
     def get_permissions(self):
         if self.action in ("list", "retrieve"):
             return [AllowAny()]
+        if self.action == "create":
+            return [IsAuthenticated()]
         return [IsAdminUser()]
+
+    def perform_create(self, serializer):
+        if self.request.user.is_staff and serializer.validated_data["item_type"] != "publication":
+            serializer.save()
+            return
+        data = serializer.validated_data
+        if data["item_type"] != "publication" or data.get("poem"):
+            raise PermissionDenied("Submit poems through the poem editor.")
+        from django.utils import timezone
+        serializer.save(owner=self.request.user, author=self.request.user.username,
+                        published_date=timezone.now())
 
     def get_serializer_context(self):
         return {"request": self.request}

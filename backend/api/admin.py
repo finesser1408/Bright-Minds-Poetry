@@ -36,7 +36,7 @@ class GalleryItemAdmin(admin.ModelAdmin):
     )
     
     def thumbnail_preview(self, obj):
-        if obj.thumbnail:
+        if obj and obj.thumbnail:
             return mark_safe(f'<img src="{obj.thumbnail.url}" style="max-height: 100px; max-width: 100px;" />')
         return "No thumbnail"
     thumbnail_preview.short_description = 'Thumbnail Preview'

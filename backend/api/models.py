@@ -9,6 +9,7 @@ class Poem(models.Model):
         ("video", "Video"),
         ("document", "Document"),
     ]
+    owner = models.ForeignKey(User, null=True, editable=False, on_delete=models.CASCADE)
     title = models.CharField(max_length=200, blank=True, null=True)
     author = models.CharField(max_length=150, blank=True, null=True)
     content = models.TextField(blank=True, null=True)
@@ -74,6 +75,7 @@ class GalleryItem(models.Model):
         ('text', 'Text'),
     ]
     
+    owner = models.ForeignKey(User, null=True, editable=False, on_delete=models.CASCADE)
     title = models.CharField(max_length=200, blank=True, null=True)
     description = models.TextField(blank=True, null=True)
     item_type = models.CharField(max_length=20, choices=ITEM_TYPES)
@@ -82,7 +84,7 @@ class GalleryItem(models.Model):
     thumbnail = models.ImageField(upload_to='gallery_thumbnails/', blank=True, null=True, 
                                 help_text='Thumbnail image for the document (recommended size: 300x300px)')
     content = models.TextField(blank=True, null=True)
-    author = models.CharField(max_length=100, blank=True, null=True)
+    author = models.CharField(max_length=150, blank=True, null=True)
     published_date = models.DateTimeField(default=timezone.now)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -111,3 +113,19 @@ def create_user_profile(sender, instance, created, **kwargs):
 def save_user_profile(sender, instance, **kwargs):
     if hasattr(instance, 'profile'):
         instance.profile.save()
+
+
+@receiver(post_save, sender=Poem)
+def publish_poem(sender, instance, raw=False, **kwargs):
+    if raw:
+        return
+    values = dict(title=instance.title, content=instance.content, author=instance.author,
+                  media_type=instance.media_type, media_file=instance.media_file.name or "")
+    if not instance.gallery_items.filter(item_type="poem").update(**values, updated_at=timezone.now()):
+        GalleryItem.objects.create(poem=instance, item_type="poem",
+                                   published_date=instance.created_at, **values)
+
+
+@receiver(models.signals.pre_delete, sender=Poem)
+def remove_poem_listing(sender, instance, **kwargs):
+    instance.gallery_items.filter(item_type="poem").delete()
