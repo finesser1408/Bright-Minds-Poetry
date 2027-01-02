@@ -1,0 +1,105 @@
+#!/bin/bash
+# Install as a root-owned file. All repository and Django commands run as brightminds.
+set -euo pipefail
+umask 027
+export HOME=/srv/brightminds GIT_TERMINAL_PROMPT=0 PYTHONDONTWRITEBYTECODE=1
+exec 9>/run/brightminds-update.lock
+flock -n 9 || exit 0
+
+as_app() { runuser -u brightminds --preserve-environment -- "$@"; }
+stage=0
+as_app /bin/bash -se <<'PREPARE' || stage=$?
+set -euo pipefail
+cd "$HOME"
+remote=https://github.com/finesser1408/Bright-Minds-Poetry.git
+mkdir -p releases snapshots
+test -d source.git || git init -q --bare source.git
+git --git-dir=source.git fetch -q --no-tags --depth=1 "$remote" refs/heads/master
+sha=$(git --git-dir=source.git rev-parse --verify 'FETCH_HEAD^{commit}')
+if [[ -f current/.revision && $(cat current/.revision) == "$sha" ]]; then exit 42; fi
+echo "Preparing $sha"
+release=$(mktemp -d "$HOME/releases/$sha.XXXXXX")
+trap 'if [[ $? != 0 ]]; then rm -rf -- "$release"; fi' EXIT
+git --git-dir=source.git archive "$sha" backend | tar -x -C "$release" --strip-components=1
+cd "$release"
+cp "$HOME/vm_settings.py" "$HOME/vm_urls.py" .
+cat >> vm_settings.py <<'PY'
+
+DATABASES["default"]["NAME"] = "/srv/brightminds/db.sqlite3"
+MEDIA_ROOT = "/srv/brightminds/media"
+PY
+"$HOME/uv" venv --python 3.14 .venv
+"$HOME/uv" pip install --quiet -r requirements.txt gunicorn==27.0.1 whitenoise==6.12.0
+.venv/bin/python manage.py check --deploy --fail-level WARNING
+.venv/bin/python manage.py makemigrations --check --dry-run
+DJANGO_SETTINGS_MODULE=brightminds.settings DJANGO_DEBUG=true EMAIL_BACKEND=django.core.mail.backends.locmem.EmailBackend .venv/bin/python manage.py test api --noinput
+.venv/bin/python manage.py collectstatic --noinput
+echo "$sha" > .revision
+ln -sfn "$release" "$HOME/candidate"
+PREPARE
+if [[ $stage == 42 ]]; then exit 0; fi
+if [[ $stage != 0 ]]; then exit "$stage"; fi
+
+verify() {
+  /usr/bin/python3 -I - <<'PY'
+import json, ssl, time, urllib.request
+context = ssl.create_default_context(cafile="/etc/brightminds/cert.pem")
+for attempt in range(15):
+    try:
+        with urllib.request.urlopen("https://VM_PRIVATE_IP:8443/api/gallery/", context=context, timeout=4) as response:
+            if response.status == 200 and isinstance(json.load(response), list):
+                break
+    except Exception as error:
+        print(error)
+    time.sleep(2)
+else:
+    raise SystemExit(1)
+PY
+}
+recover() {
+  trap - EXIT
+  echo "Update failed. Recovering the previous release."
+  systemctl stop brightminds.service
+  as_app /bin/bash -se <<'RESTORE'
+cd "$HOME"
+if test -f candidate/.snapshot; then
+  cp "$(cat candidate/.snapshot)" db.restore
+  mv -f db.restore db.sqlite3
+fi
+ln -sfn "$(readlink previous)" next
+mv -Tf next current
+RESTORE
+  systemctl start brightminds.service
+  verify
+  exit 1
+}
+as_app /bin/bash -se <<'PREVIOUS'
+cd "$HOME"
+ln -sfn "$(readlink -f current)" previous
+PREVIOUS
+trap recover EXIT
+systemctl stop brightminds.service
+as_app /bin/bash -se <<'ACTIVATE'
+set -euo pipefail
+cd "$HOME"
+snapshot="$HOME/snapshots/$(date -u +%Y%m%dT%H%M%SZ).sqlite3"
+cp db.sqlite3 "$snapshot"
+echo "$snapshot" > candidate/.snapshot
+cd candidate
+.venv/bin/python manage.py migrate --noinput
+cd "$HOME"
+ln -sfn "$(readlink candidate)" next
+mv -Tf next current
+ACTIVATE
+systemctl start brightminds.service
+verify
+trap - EXIT
+as_app /bin/bash -se <<'CLEAN'
+cd "$HOME"
+find snapshots -maxdepth 1 -type f -name '*.sqlite3' -mtime +14 -delete
+for dir in "$HOME"/releases/*; do
+  [[ -d $dir && ! -L $dir && ! $dir -ef current && ! $dir -ef previous ]] || continue
+  rm -rf -- "$dir"
+done
+CLEAN
+echo "Healthy release $(as_app cat /srv/brightminds/current/.revision)"

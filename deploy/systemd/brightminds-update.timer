@@ -1,0 +1,10 @@
+[Unit]
+Description=Watch Bright Minds Poetry master for updates
+
+[Timer]
+OnBootSec=1min
+OnUnitInactiveSec=2min
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

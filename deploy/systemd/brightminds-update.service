@@ -1,0 +1,11 @@
+[Unit]
+Description=Deploy tested Bright Minds Poetry master revision
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/brightminds/env
+ExecStart=/usr/local/sbin/brightminds-update
+TimeoutStartSec=20min
+PrivateTmp=yes
