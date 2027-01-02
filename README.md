@@ -1,5 +1,7 @@
 # Bright Minds Poetry
 
+[Backend hosting and automatic deployment guide](deploy/README.md)
+
 A community platform for poets to publish poems and publications, read work shared by other members, and connect through likes, comments, profiles, email, and WhatsApp.
 
 ## Product and architecture
